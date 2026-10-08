@@ -1,5 +1,43 @@
-﻿<h3>NovoSinistro</h3>
+﻿@page "/sinistros/novo"
+@using SICAS.Web.Service
+@inject ISinistroService SinistroService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@rendermode InteractiveServer
+
+<MudCard Class="pa-4" MaxWidth="600px">
+    <MudText Typo="Typo.h6" Class="mb-4">Abertura de Evento / Triagem</MudText>
+    <MudCardContent>
+        <MudTextField @bind-Value="_model.NumeroProcesso" Label="Número do Processo" Required="true" />
+        <MudTextField @bind-Value="_model.Placa" Label="Placa do Veículo" Required="true" />
+        <MudTextField @bind-Value="_model.ModeloVeiculo" Label="Modelo / Marca" Required="true" />
+        <MudTextField @bind-Value="_model.NomeEnvolvido" Label="Associado ou Terceiro" />
+        <MudTextField @bind-Value="_model.OficinaNome" Label="Oficina Credenciada" />
+        
+    <MudSelect T="TipoFornecimento" @bind-Value="_model.TipoFornecimento" Label="Tipo de Fornecimento" Class="mt-2" AnchorOrigin="Origin.BottomCenter">
+        <MudSelectItem T="TipoFornecimento" Value="TipoFornecimento.Padrao">Padrão (Associação compra tudo)</MudSelectItem>
+        <MudSelectItem T="TipoFornecimento" Value="TipoFornecimento.Parcial">Parcial (Oficina fornece alguns itens)</MudSelectItem>
+        <MudSelectItem T="TipoFornecimento" Value="TipoFornecimento.PacoteFechado">Pacote Fechado (Oficina fornece tudo)</MudSelectItem>
+    </MudSelect>
+
+        <MudNumericField @bind-Value="_model.ValorMaoDeObra" Label="Valor Mão de Obra (R$)" Format="N2" Class="mt-2" />
+    </MudCardContent>
+    <MudCardActions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Salvar">Enviar para Aprovação de M.O.</MudButton>
+    </MudCardActions>
+</MudCard>
 
 @code {
+    private Sinistro _model = new()
+    {
+        NumeroProcesso = $"SIN-{DateTime.Now.Year}-{new Random().Next(100, 999)}"
+    };
 
+    private async Task Salvar()
+    {
+        _model.Status = StatusSinistro.AguardandoAprovacaoMO;
+        await SinistroService.CriarAsync(_model);
+        Snackbar.Add("Processo criado e enviado para a Diretoria!", Severity.Success);
+        Navigation.NavigateTo("/gestor/aprovacoes");
+    }
 }

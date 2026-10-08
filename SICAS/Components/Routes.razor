@@ -1,11 +1,26 @@
-﻿@using SICAS.Components.Account.Shared
-<Router AppAssembly="typeof(Program).Assembly">
+﻿@using Microsoft.AspNetCore.Components.Authorization
+
+<Router AppAssembly="@typeof(Program).Assembly">
     <Found Context="routeData">
-        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
+        <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(Layout.MainLayout)">
             <NotAuthorized>
-                <RedirectToLogin />
+                @if (context.User.Identity?.IsAuthenticated != true)
+                {
+                    <RedirectToLogin />
+                }
+                else
+                {
+                    <MudAlert Severity="Severity.Error" Class="ma-4">
+                        Acesso negado: O seu perfil não possui permissões para visualizar este recurso.
+                    </MudAlert>
+                }
             </NotAuthorized>
+            <Authorizing>
+                <div class="d-flex justify-center align-center" style="height: 100vh;">
+                    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+                </div>
+            </Authorizing>
         </AuthorizeRouteView>
-        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
     </Found>
 </Router>

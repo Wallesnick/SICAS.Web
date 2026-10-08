@@ -3,69 +3,89 @@
 @using System.ComponentModel.DataAnnotations
 @using Microsoft.AspNetCore.Authentication
 @using Microsoft.AspNetCore.Identity
-@using SICAS.Data
+@using MudBlazor
+@using SICAS.Web.Data
 
 @inject SignInManager<ApplicationUser> SignInManager
 @inject ILogger<Login> Logger
 @inject NavigationManager NavigationManager
 @inject IdentityRedirectManager RedirectManager
 
-<PageTitle>Log in</PageTitle>
+<PageTitle>Autenticação | SICAS</PageTitle>
 
-<h1>Log in</h1>
-<div class="row">
-    <div class="col-md-4">
-        <section>
-            <StatusMessage Message="@errorMessage" />
-            <EditForm Model="Input" method="post" OnValidSubmit="LoginUser" FormName="login">
-                <DataAnnotationsValidator />
-                <h2>Use a local account to log in.</h2>
-                <hr />
-                <ValidationSummary class="text-danger" role="alert" />
-                <div class="form-floating mb-3">
-                    <InputText @bind-Value="Input.Email" class="form-control" autocomplete="username" aria-required="true" placeholder="name@example.com" />
-                    <label for="email" class="form-label">Email</label>
-                    <ValidationMessage For="() => Input.Email" class="text-danger" />
+<div class="d-flex justify-center align-center" style="min-height: 80vh; width: 100%;">
+    <MudPaper Elevation="4" Class="pa-8 rounded-lg" Style="max-width: 440px; width: 100%; border-top: 4px solid #594ae2;">
+        <div class="text-center mb-6">
+            <MudAvatar Color="Color.Primary" Size="Size.Large" Class="mb-3" Style="height: 64px; width: 64px;">
+                <MudIcon Icon="@Icons.Material.Filled.Shield" Size="Size.Large" />
+            </MudAvatar>
+            <MudText Typo="Typo.h5" Class="font-weight-bold" Color="Color.Primary">SICAS</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">Sistema Integrado de Cotação e Autorização de Sinistros</MudText>
+        </div>
+
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Class="mb-4">@errorMessage</MudAlert>
+        }
+
+        <StatusMessage Message="@statusMessage" />
+
+        <EditForm Model="Input" method="post" OnValidSubmit="LoginUser" FormName="login">
+            <DataAnnotationsValidator />
+
+            <div class="mb-4">
+                <label class="mud-input-label mud-typography mud-typography-body2 font-weight-medium mb-1 d-block">
+                    E-mail Corporativo
+                </label>
+                <div class="mud-input mud-input-outlined mud-input-adorned-start">
+                    <InputText @bind-Value="Input.Email" class="mud-input-slot mud-input-root mud-input-root-outlined py-3 px-3" 
+                               autocomplete="username" aria-required="true" placeholder="nome@sicas.com.br" />
                 </div>
-                <div class="form-floating mb-3">
-                    <InputText type="password" @bind-Value="Input.Password" class="form-control" autocomplete="current-password" aria-required="true" placeholder="password" />
-                    <label for="password" class="form-label">Password</label>
-                    <ValidationMessage For="() => Input.Password" class="text-danger" />
+                <ValidationMessage For="() => Input.Email" class="mud-input-helper-text mud-input-error-text" />
+            </div>
+
+            <div class="mb-3">
+                <label class="mud-input-label mud-typography mud-typography-body2 font-weight-medium mb-1 d-block">
+                    Senha de Acesso
+                </label>
+                <div class="mud-input mud-input-outlined mud-input-adorned-start">
+                    <InputText type="password" @bind-Value="Input.Password" class="mud-input-slot mud-input-root mud-input-root-outlined py-3 px-3" 
+                               autocomplete="current-password" aria-required="true" placeholder="••••••••" />
                 </div>
-                <div class="checkbox mb-3">
-                    <label class="form-label">
-                        <InputCheckbox @bind-Value="Input.RememberMe" class="darker-border-checkbox form-check-input" />
-                        Remember me
-                    </label>
-                </div>
-                <div>
-                    <button type="submit" class="w-100 btn btn-lg btn-primary">Log in</button>
-                </div>
-                <div>
-                    <p>
-                        <a href="Account/ForgotPassword">Forgot your password?</a>
-                    </p>
-                    <p>
-                        <a href="@(NavigationManager.GetUriWithQueryParameters("Account/Register", new Dictionary<string, object?> { ["ReturnUrl"] = ReturnUrl }))">Register as a new user</a>
-                    </p>
-                    <p>
-                        <a href="Account/ResendEmailConfirmation">Resend email confirmation</a>
-                    </p>
-                </div>
-            </EditForm>
-        </section>
-    </div>
-    <div class="col-md-6 col-md-offset-2">
-        <section>
-            <h3>Use another service to log in.</h3>
-            <hr />
-            <ExternalLoginPicker />
-        </section>
-    </div>
+                <ValidationMessage For="() => Input.Password" class="mud-input-helper-text mud-input-error-text" />
+            </div>
+
+            <div class="d-flex justify-space-between align-center mb-5">
+                <label class="d-flex align-center cursor-pointer">
+                    <InputCheckbox @bind-Value="Input.RememberMe" class="mr-2" />
+                    <span class="mud-typography mud-typography-body2">Lembrar acesso</span>
+                </label>
+            </div>
+
+            <MudButton ButtonType="ButtonType.Submit" 
+                       Variant="Variant.Filled" 
+                       Color="Color.Primary" 
+                       Size="Size.Large" 
+                       FullWidth="true" 
+                       Class="py-3 font-weight-bold">
+                Entrar no Sistema
+            </MudButton>
+        </EditForm>
+
+        <MudDivider Class="my-6" />
+
+        <div class="text-center">
+            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                Ambiente corporativo protegido por RBAC.<br />
+                Todas as operações são auditadas.
+            </MudText>
+        </div>
+    </MudPaper>
 </div>
 
 @code {
     private string? errorMessage;
+    private string? statusMessage;
 
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
@@ -80,49 +100,41 @@
     {
         if (HttpMethods.IsGet(HttpContext.Request.Method))
         {
-            // Clear the existing external cookie to ensure a clean login process
             await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
         }
     }
 
     public async Task LoginUser()
     {
-        // This doesn't count login failures towards account lockout
-        // To enable password failures to trigger account lockout, set lockoutOnFailure: true
         var result = await SignInManager.PasswordSignInAsync(Input.Email, Input.Password, Input.RememberMe, lockoutOnFailure: false);
+        
         if (result.Succeeded)
         {
-            Logger.LogInformation("User logged in.");
+            Logger.LogInformation("Usuário logado com sucesso.");
             RedirectManager.RedirectTo(ReturnUrl);
-        }
-        else if (result.RequiresTwoFactor)
-        {
-            RedirectManager.RedirectTo(
-                "Account/LoginWith2fa",
-                new() { ["returnUrl"] = ReturnUrl, ["rememberMe"] = Input.RememberMe });
         }
         else if (result.IsLockedOut)
         {
-            Logger.LogWarning("User account locked out.");
+            Logger.LogWarning("Conta temporariamente bloqueada.");
             RedirectManager.RedirectTo("Account/Lockout");
         }
         else
         {
-            errorMessage = "Error: Invalid login attempt.";
+            errorMessage = "E-mail ou senha incorretos. Verifique suas credenciais.";
         }
     }
 
-    private sealed class InputModel
+    public sealed class InputModel
     {
-        [Required]
-        [EmailAddress]
+        [Required(ErrorMessage = "Informe o e-mail cadastrado.")]
+        [EmailAddress(ErrorMessage = "Digite um e-mail em formato válido.")]
         public string Email { get; set; } = "";
 
-        [Required]
+        [Required(ErrorMessage = "A senha de acesso é obrigatória.")]
         [DataType(DataType.Password)]
         public string Password { get; set; } = "";
 
-        [Display(Name = "Remember me?")]
+        [Display(Name = "Lembrar-me")]
         public bool RememberMe { get; set; }
     }
 }

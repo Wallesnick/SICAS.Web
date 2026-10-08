@@ -1,5 +1,119 @@
-﻿<h3>Component</h3>
+﻿@page "/sinistros"
+@using SICAS.Web.Models.Entities
+@using SICAS.Web.Models.Enums
+@using SICAS.Web.Service
+@inject ISinistroService SinistroService
+@inject NavigationManager Navigation
+@rendermode InteractiveServer
+
+<div class="d-flex justify-space-between align-center mb-4">
+    <div>
+        <MudText Typo="Typo.h5">Gestão de Sinistros</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">Acompanhamento do ciclo de vida dos processos ativos</MudText>
+    </div>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Href="/sinistros/novo">
+        Novo Sinistro
+    </MudButton>
+</div>
+
+<MudCard Elevation="2" Class="pa-4 mb-4">
+    <MudGrid>
+        <MudItem xs="12" sm="6" md="4">
+            <MudTextField @bind-Value="_termoPesquisa" Placeholder="Pesquisar por matrícula, processo ou oficina..." 
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true" />
+        </MudItem>
+        <MudItem xs="12" sm="6" md="4">
+            <MudSelect T="StatusSinistro?" @bind-Value="_filtroStatus" Label="Filtrar por Estado" Clearable="true">
+                <MudSelectItem T="StatusSinistro?" Value="@null">Todos os Estados</MudSelectItem>
+                @foreach (StatusSinistro status in Enum.GetValues(typeof(StatusSinistro)))
+                {
+                    <MudSelectItem T="StatusSinistro?" Value="@((StatusSinistro?)status)">@ObterDescricaoStatus(status)</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+    </MudGrid>
+</MudCard>
+
+<MudTable Items="SinistrosFiltrados" Hover="true" Breakpoint="Breakpoint.Sm" Loading="_carregando" Elevation="2">
+    <HeaderContent>
+        <MudTh>Processo</MudTh>
+        <MudTh>Data</MudTh>
+        <MudTh>Matrícula / Viatura</MudTh>
+        <MudTh>Oficina</MudTh>
+        <MudTh>Modalidade</MudTh>
+        <MudTh>Estado</MudTh>
+        <MudTh Style="text-align: right;">Ações</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Processo">
+            <MudText Typo="Typo.body2" Class="font-weight-bold">@context.NumeroProcesso</MudText>
+        </MudTd>
+        <MudTd DataLabel="Data">@context.DataAbertura.ToString("dd/MM/yyyy")</MudTd>
+        <MudTd DataLabel="Viatura">
+            <MudText Typo="Typo.body2">@context.Placa</MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">@context.ModeloVeiculo</MudText>
+        </MudTd>
+        <MudTd DataLabel="Oficina">@context.OficinaNome</MudTd>
+        <MudTd DataLabel="Modalidade">
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@context.TipoFornecimento</MudChip>
+        </MudTd>
+        <MudTd DataLabel="Estado">
+            <MudChip T="string" Size="Size.Small" Color="@ObterCorStatus(context.Status)">
+                @ObterDescricaoStatus(context.Status)
+            </MudChip>
+        </MudTd>
+        <MudTd DataLabel="Ações" Style="text-align: right;">
+            <MudIconButton Icon="@Icons.Material.Filled.Visibility" Color="Color.Default" Size="Size.Small"
+                           OnClick="() => Visualizar(context.Id)" />
+        </MudTd>
+    </RowTemplate>
+    <PagerContent>
+        <MudTablePager RowsPerPageString="Itens por página:" />
+    </PagerContent>
+</MudTable>
 
 @code {
+    private List<Sinistro> _sinistros = new();
+    private string _termoPesquisa = string.Empty;
+    private StatusSinistro? _filtroStatus;
+    private bool _carregando = true;
 
+    protected override async Task OnInitializedAsync()
+    {
+        _sinistros = await SinistroService.ObterTodosAsync();
+        _carregando = false;
+    }
+
+    private IEnumerable<Sinistro> SinistrosFiltrados => _sinistros
+        .Where(s => string.IsNullOrWhiteSpace(_termoPesquisa) ||
+                    s.NumeroProcesso.Contains(_termoPesquisa, StringComparison.OrdinalIgnoreCase) ||
+                    s.Placa.Contains(_termoPesquisa, StringComparison.OrdinalIgnoreCase) ||
+                    s.OficinaNome.Contains(_termoPesquisa, StringComparison.OrdinalIgnoreCase))
+        .Where(s => !_filtroStatus.HasValue || s.Status == _filtroStatus.Value);
+
+    private void Visualizar(int id) => Navigation.NavigateTo($"/sinistros/detalhe/{id}");
+
+    private static Color ObterCorStatus(StatusSinistro status) => status switch
+    {
+        StatusSinistro.TriagemPendente => Color.Warning,
+        StatusSinistro.VistoriaMaoDeObra => Color.Info,
+        StatusSinistro.AguardandoAprovacaoMO => Color.Secondary,
+        StatusSinistro.CotacaoPecas => Color.Primary,
+        StatusSinistro.AguardandoAprovacaoPecas => Color.Tertiary,
+        StatusSinistro.AutorizadoEmReparo => Color.Success,
+        StatusSinistro.Recusado => Color.Error,
+        _ => Color.Default
+    };
+
+    private static string ObterDescricaoStatus(StatusSinistro status) => status switch
+    {
+        StatusSinistro.TriagemPendente => "1. Triagem Pendente",
+        StatusSinistro.VistoriaMaoDeObra => "2. Vistoria & M.O.",
+        StatusSinistro.AguardandoAprovacaoMO => "3. Aguardando Aprovação M.O.",
+        StatusSinistro.CotacaoPecas => "4. Cotação de Peças",
+        StatusSinistro.AguardandoAprovacaoPecas => "5. Aguardando Aprovação Peças",
+        StatusSinistro.AutorizadoEmReparo => "6. Autorizado em Reparo",
+        StatusSinistro.Recusado => "Recusado",
+        _ => status.ToString()
+    };
 }

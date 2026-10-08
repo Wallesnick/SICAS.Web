@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using SICAS.Components;
+using MudBlazor.Services;
+using SICAS.Web.Components;
 using SICAS.Components.Account;
 using SICAS.Data;
+using SICAS.Web.Service;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -28,12 +30,23 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(connectionString));
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
-builder.Services.AddIdentityCore<ApplicationUser>(options => options.SignIn.RequireConfirmedAccount = true)
+builder.Services.AddIdentityCore<ApplicationUser>(options =>
+{
+    options.SignIn.RequireConfirmedAccount = false;
+    options.Password.RequireDigit = false;
+    options.Password.RequiredLength = 6;
+    options.Password.RequireNonAlphanumeric = false;
+    options.Password.RequireUppercase = false;
+})
+    .AddRoles<IdentityRole>() //Habilita perfis no Identity
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddSignInManager()
     .AddDefaultTokenProviders();
 
 builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSender>();
+builder.Services.AddMudServices();
+builder.Services.AddScoped<ISinistroService, SinistroService>();
+builder.Services.AddScoped<IUsuarioAdminService, UsuarioAdminService>();
 
 var app = builder.Build();
 
@@ -59,5 +72,11 @@ app.MapRazorComponents<App>()
 
 // Add additional endpoints required by the Identity /Account Razor components.
 app.MapAdditionalIdentityEndpoints();
+
+using (var scope = app.Services.CreateScope())
+{
+    var services = scope.ServiceProvider;
+    await SICAS.Web.Data.DbInitializer.SeedRolesEAdminAsync(services);
+}
 
 app.Run();

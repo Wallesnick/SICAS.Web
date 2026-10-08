@@ -4,9 +4,9 @@ using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Primitives;
-using SICAS.Components.Account.Pages;
-using SICAS.Components.Account.Pages.Manage;
 using SICAS.Data;
+using SICAS.Web.Components.Account.Pages;
+using SICAS.Web.Components.Account.Pages.Manage;
 using System.Security.Claims;
 using System.Text.Json;
 

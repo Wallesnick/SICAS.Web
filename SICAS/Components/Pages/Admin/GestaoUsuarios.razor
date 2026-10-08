@@ -1,0 +1,123 @@
+﻿@page "/admin/usuarios"
+@attribute [Authorize(Roles = "Admin")]
+@using Microsoft.AspNetCore.Authorization
+@using SICAS.Web.Service
+@inject IUsuarioAdminService UsuarioService
+@inject ISnackbar Snackbar
+@rendermode InteractiveServer
+
+<MudText Typo="Typo.h5" Class="mb-4 font-weight-bold">Administração de Acessos e Usuários</MudText>
+
+<MudGrid Class="mb-6">
+    <MudItem xs="12" md="5">
+        <MudCard Elevation="2" Class="pa-4">
+            <MudText Typo="Typo.h6" Class="mb-3">Criar Novo Usuário</MudText>
+            
+            <MudTextField @bind-Value="_novoEmail" Label="E-mail" Required="true" Class="mb-3" Variant="Variant.Outlined" />
+            <MudTextField @bind-Value="_novaSenha" Label="Senha Provisória" InputType="InputType.Password" Required="true" Class="mb-3" Variant="Variant.Outlined" />
+            
+            <!-- SELECT CONFIGURADO PARA RENDERIZAÇÃO COMPLETA DO DROPDOWN -->
+            <MudSelect T="string" 
+                       @bind-Value="_roleSelecionada" 
+                       Label="Perfil - Nível de Acesso" 
+                       Required="true" 
+                       Variant="Variant.Outlined" 
+                       Class="mb-4"
+                       AnchorOrigin="Origin.BottomCenter" 
+                       TransformOrigin="Origin.TopCenter"
+                       MaxHeight="300">
+                <MudSelectItem T="string" Value="@("Diretoria")">Diretoria (Autorizações de Compra e M.O.)</MudSelectItem>
+                <MudSelectItem T="string" Value="@("Regulador")">Regulador (Vistoria e Mão de Obra)</MudSelectItem>
+                <MudSelectItem T="string" Value="@("Comprador")">Comprador (Mesa de Peças)</MudSelectItem>
+                <MudSelectItem T="string" Value="@("AnalistaTriagem")">Analista (Triagem Inicial)</MudSelectItem>
+                <MudSelectItem T="string" Value="@("Admin")">Administrador (Controle Total)</MudSelectItem>
+            </MudSelect>
+
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Size="Size.Large" OnClick="CadastrarUsuario">
+                Criar Acesso
+            </MudButton>
+        </MudCard>
+    </MudItem>
+
+    <MudItem xs="12" md="7">
+        <MudCard Elevation="2" Class="pa-4">
+            <MudText Typo="Typo.h6" Class="mb-3">Usuários Ativos e Perfis</MudText>
+            <MudTable Items="_usuarios" Hover="true" Dense="true" Elevation="0">
+                <HeaderContent>
+                    <MudTh>E-mail</MudTh>
+                    <MudTh>Perfil Atual</MudTh>
+                    <MudTh Style="text-align: right;">Alterar Perfil</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="E-mail">@context.Email</MudTd>
+                    <MudTd DataLabel="Perfil">
+                        @foreach (var r in context.Roles)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="@ObterCorRole(r)">@r</MudChip>
+                        }
+                    </MudTd>
+                    <MudTd DataLabel="Ações" Style="text-align: right;">
+                        <MudMenu Label="Alterar" Variant="Variant.Outlined" Size="Size.Small" Dense="true"
+                                 AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                            <MudMenuItem OnClick='() => AlterarPerfil(context.Id, "Diretoria")'>Diretoria</MudMenuItem>
+                            <MudMenuItem OnClick='() => AlterarPerfil(context.Id, "Regulador")'>Regulador</MudMenuItem>
+                            <MudMenuItem OnClick='() => AlterarPerfil(context.Id, "Comprador")'>Comprador</MudMenuItem>
+                            <MudMenuItem OnClick='() => AlterarPerfil(context.Id, "AnalistaTriagem")'>AnalistaTriagem</MudMenuItem>
+                            <MudMenuItem OnClick='() => AlterarPerfil(context.Id, "Admin")'>Admin</MudMenuItem>
+                        </MudMenu>
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        </MudCard>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private List<UsuarioDTO> _usuarios = new();
+    private string _novoEmail = string.Empty;
+    private string _novaSenha = string.Empty;
+    private string _roleSelecionada = "Regulador";
+
+    protected override async Task OnInitializedAsync() => await CarregarUsuarios();
+
+    private async Task CarregarUsuarios() => _usuarios = await UsuarioService.ObterTodosUsuariosAsync();
+
+    private async Task CadastrarUsuario()
+    {
+        if (string.IsNullOrWhiteSpace(_novoEmail) || string.IsNullOrWhiteSpace(_novaSenha))
+        {
+            Snackbar.Add("Preencha e-mail e senha!", Severity.Warning);
+            return;
+        }
+
+        var (sucesso, erro) = await UsuarioService.CriarUsuarioAsync(_novoEmail, _novaSenha, _roleSelecionada);
+        if (sucesso)
+        {
+            Snackbar.Add("Usuário cadastrado com sucesso!", Severity.Success);
+            _novoEmail = string.Empty;
+            _novaSenha = string.Empty;
+            _roleSelecionada = "Regulador";
+            await CarregarUsuarios();
+        }
+        else
+        {
+            Snackbar.Add($"Erro: {erro}", Severity.Error);
+        }
+    }
+
+    private async Task AlterarPerfil(string userId, string novaRole)
+    {
+        await UsuarioService.AtualizarRoleAsync(userId, novaRole);
+        Snackbar.Add("Perfil atualizado!", Severity.Info);
+        await CarregarUsuarios();
+    }
+
+    private static Color ObterCorRole(string role) => role switch
+    {
+        "Admin" => Color.Dark,
+        "Diretoria" => Color.Warning,
+        "Regulador" => Color.Info,
+        "Comprador" => Color.Primary,
+        _ => Color.Default
+    };
+}

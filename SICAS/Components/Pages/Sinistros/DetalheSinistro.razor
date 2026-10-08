@@ -1,5 +1,311 @@
-﻿<h3>DetalheSinistro</h3>
+﻿@page "/sinistros/detalhe/{Id:int}"
+@inject AuthenticationStateProvider AuthStateProvider
+@using SICAS.Web.Models.Entities
+@using SICAS.Web.Models.Enums
+@using SICAS.Web.Service
+@inject ISinistroService SinistroService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@rendermode InteractiveServer
+
+@if (_sinistro is null)
+{
+    <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <div class="d-flex justify-space-between align-center mb-4">
+        <div>
+            <MudBreadcrumbs Items="_trilhaNavegacao" Class="pa-0 mb-1" />
+            <MudText Typo="Typo.h5">Processo: @_sinistro.NumeroProcesso</MudText>
+        </div>
+        <div>
+            <MudChip T="string" Color="@ObterCorStatus(_sinistro.Status)" Size="Size.Medium">
+                @_sinistro.Status
+            </MudChip>
+        </div>
+    </div>
+
+    <MudGrid>
+        <!-- Coluna Esquerda: Informações Cadastrais e Fotos da Batida -->
+        <MudItem xs="12" md="5">
+            <MudCard Elevation="2" Class="pa-4 mb-4">
+                <MudText Typo="Typo.h6" Class="mb-3">Dados do Veículo</MudText>
+                <MudSimpleTable Dense="true" Hover="false" Elevation="0">
+                    <tbody>
+                        <tr><td><strong>Matrícula:</strong></td><td>@_sinistro.Placa</td></tr>
+                        <tr><td><strong>Modelo:</strong></td><td>@_sinistro.ModeloVeiculo</td></tr>
+                        <tr><td><strong>Envolvido:</strong></td><td>@_sinistro.NomeEnvolvido</td></tr>
+                        <tr><td><strong>Oficina:</strong></td><td>@_sinistro.OficinaNome</td></tr>
+                        <tr><td><strong>Modalidade:</strong></td><td>@_sinistro.TipoFornecimento</td></tr>
+                        <tr><td><strong>Abertura:</strong></td><td>@_sinistro.DataAbertura.ToString("dd/MM/yyyy HH:mm")</td></tr>
+                    </tbody>
+                </MudSimpleTable>
+            </MudCard>
+
+            <!-- CARD DE LAUDO E FOTOS DA VISTORIA (SUBSTITUÍDO) -->
+            <MudCard Elevation="2" Class="pa-4 mb-4">
+                <div class="d-flex justify-space-between align-center mb-3">
+                    <MudText Typo="Typo.h6">Laudo & Fotos do Sinistro</MudText>
+
+                    @if (!_sinistro.MaoDeObraAprovada || _isAdmin)
+                    {
+                        <MudFileUpload T="IBrowserFile" FilesChanged="FazerUploadFotoOuLaudo" Accept=".jpg,.jpeg,.png,.pdf">
+                            <ActivatorContent>
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.CloudUpload">
+                                    Anexar Arquivo
+                                </MudButton>
+                            </ActivatorContent>
+                        </MudFileUpload>
+                    }
+                    else
+                    {
+                        <MudChip T="string" Color="Color.Default" Size="Size.Small" Icon="@Icons.Material.Filled.Lock">
+                            Documentação Bloqueada
+                        </MudChip>
+                    }
+                </div>
+
+                <!-- Laudos Técnicos / Orçamentos em PDF -->
+                @{
+                    var laudos = _sinistro.Anexos.Where(a => a.TipoArquivo == "LaudoVistoria").ToList();
+                }
+                @if (laudos.Any())
+                {
+                    <MudText Typo="Typo.subtitle2" Class="mb-1 font-weight-bold">Laudos em PDF:</MudText>
+                    <MudList T="string" Dense="true" Class="mb-3">
+                        @foreach (var laudo in laudos)
+                        {
+                            <MudListItem Icon="@Icons.Material.Filled.PictureAsPdf">
+                                <div class="d-flex justify-space-between align-center">
+                                    <div>
+                                        <MudLink Href="@laudo.UrlAcesso" Target="_blank" Color="Color.Primary">
+                                            @laudo.NomeArquivo
+                                        </MudLink>
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
+                                            Por @laudo.EnviadoPor em @laudo.DataUpload.ToString("dd/MM/yyyy HH:mm")
+                                        </MudText>
+                                    </div>
+                                    @if (!_sinistro.MaoDeObraAprovada || _isAdmin)
+                                    {
+                                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" 
+                                                       OnClick="() => ExcluirAnexo(laudo.Id)" />
+                                    }
+                                </div>
+                            </MudListItem>
+                        }
+                    </MudList>
+                }
+
+                <!-- Galeria de Fotos da Colisão -->
+                @{
+                    var fotos = _sinistro.Anexos.Where(a => a.TipoArquivo == "Foto").ToList();
+                }
+                @if (fotos.Any())
+                {
+                    <MudCarousel TData="AnexoSinistro" Class="mud-width-full rounded" Style="height:280px;" ShowArrows="true" ShowBullets="true" AutoCycle="false">
+                        @foreach (var foto in fotos)
+                        {
+                            <MudCarouselItem Transition="Transition.Slide">
+                                <div class="d-flex flex-column align-center justify-center" style="height:100%; position: relative;">
+                                    <MudImage Src="@foto.UrlAcesso" ObjectFit="ObjectFit.Cover" Height="280" Width="400" Class="rounded" />
+                                    @if (!_sinistro.MaoDeObraAprovada || _isAdmin)
+                                    {
+                                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
+                                                       Style="position: absolute; top: 8px; right: 8px; background: rgba(255,255,255,0.85);"
+                                                       OnClick="() => ExcluirAnexo(foto.Id)" />
+                                    }
+                                </div>
+                            </MudCarouselItem>
+                        }
+                    </MudCarousel>
+                }
+                else
+                {
+                    <MudAlert Severity="Severity.Normal" Dense="true" Class="mt-2">Sem fotos anexadas ao processo.</MudAlert>
+                }
+            </MudCard>
+        </MudItem>
+
+        <!-- Coluna Direita: Peças, Valores e Auditoria -->
+        <MudItem xs="12" md="7">
+            <!-- Card de Mão de Obra -->
+            <MudCard Elevation="2" Class="pa-4 mb-4">
+                <div class="d-flex justify-space-between align-center">
+                    <div>
+                        <MudText Typo="Typo.subtitle1"><strong>Mão de Obra da Oficina:</strong> @_sinistro.ValorMaoDeObra.ToString("C")</MudText>
+                        @if (_sinistro.MaoDeObraAprovada)
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Success">
+                                Autorizado por @_sinistro.AprovadoPorMO em @_sinistro.DataAprovacaoMO?.ToString("dd/MM/yyyy HH:mm")
+                            </MudText>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Warning">Aguardando autorização da diretoria</MudText>
+                        }
+                    </div>
+                    @if (!_sinistro.MaoDeObraAprovada)
+                    {
+                        <MudButton Variant="Variant.Outlined" Color="Color.Success" Size="Size.Small" OnClick="AprovarMaoDeObra">
+                            Autorizar M.O.
+                        </MudButton>
+                    }
+                </div>
+            </MudCard>
+
+            <!-- Card de Peças Necessárias -->
+            <MudCard Elevation="2" Class="pa-4">
+                <div class="d-flex justify-space-between align-center mb-3">
+                    <MudText Typo="Typo.h6">Relação de Peças</MudText>
+                    <MudButton Variant="Variant.Filled" Color="Color.Secondary" Size="Size.Small" 
+                               StartIcon="@Icons.Material.Filled.Add" OnClick="AbrirDialogoAdicionarPeca">
+                        Inserir Peça
+                    </MudButton>
+                </div>
+
+                <MudTable Items="_sinistro.Pecas" Dense="true" Hover="true" Elevation="0">
+                    <HeaderContent>
+                        <MudTh>Descrição</MudTh>
+                        <MudTh>Qtd</MudTh>
+                        <MudTh>Melhor Cotação</MudTh>
+                        <MudTh>Fornecedor Vencedor</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd DataLabel="Descrição">@context.Descricao</MudTd>
+                        <MudTd DataLabel="Qtd">@context.Quantidade</MudTd>
+                        <MudTd DataLabel="Melhor Cotação">
+                            @(context.MenorValor > 0 ? context.MenorValor.ToString("C") : "A cotar")
+                        </MudTd>
+                        <MudTd DataLabel="Fornecedor">
+                            @(string.IsNullOrWhiteSpace(context.FornecedorVencedor) ? "-" : context.FornecedorVencedor)
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+
+                <MudDivider Class="my-3" />
+
+                <div class="d-flex justify-space-between align-center">
+                    <MudText Typo="Typo.subtitle1">
+                        <strong>Total em Peças:</strong> @_sinistro.Pecas.Sum(p => p.MenorValor).ToString("C")
+                    </MudText>
+                    @if (_sinistro.Status == StatusSinistro.AguardandoAprovacaoPecas)
+                    {
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="AprovarCompraPecas">
+                            Autorizar Compra Final
+                        </MudButton>
+                    }
+                </div>
+            </MudCard>
+        </MudItem>
+    </MudGrid>
+}
 
 @code {
+    [Parameter]
+    public int Id { get; set; }
 
+    private Sinistro? _sinistro;
+    private List<BreadcrumbItem> _trilhaNavegacao = new();
+    private string _usuarioLogado = "Sistema";
+    private bool _isAdmin = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+        _usuarioLogado = user.Identity?.Name ?? "Desconhecido";
+        _isAdmin = user.IsInRole("Admin");
+
+        _trilhaNavegacao = new List<BreadcrumbItem>
+        {
+            new("Sinistros", href: "/sinistros"),
+            new($"Detalhe #{Id}", href: null, disabled: true)
+        };
+
+        await CarregarSinistro();
+    }
+
+    private async Task CarregarSinistro()
+    {
+        _sinistro = await SinistroService.ObterPorIdAsync(Id);
+    }
+
+    private async Task AprovarMaoDeObra()
+    {
+        if (_sinistro is null) return;
+        await SinistroService.AprovarMaoDeObraAsync(_sinistro.Id, _usuarioLogado);
+        Snackbar.Add("Mão de obra autorizada com sucesso!", Severity.Success);
+        await CarregarSinistro();
+    }
+
+    private async Task AprovarCompraPecas()
+    {
+        if (_sinistro is null) return;
+        await SinistroService.AprovarCompraPecasAsync(_sinistro.Id, _usuarioLogado);
+        Snackbar.Add("Compra de peças autorizada com sucesso!", Severity.Success);
+        await CarregarSinistro();
+    }
+
+    private async Task AbrirDialogoAdicionarPeca()
+    {
+        if (_sinistro is null) return;
+
+        _sinistro.Pecas.Add(new PecaCotacao
+        {
+            Descricao = "Nova Peça Solicitada",
+            Quantidade = 1,
+            SinistroId = _sinistro.Id
+        });
+
+        await SinistroService.AtualizarAsync(_sinistro);
+        Snackbar.Add("Peça inserida na lista de cotação.", Severity.Info);
+        await CarregarSinistro();
+    }
+
+    private async Task FazerUploadFotoOuLaudo(IBrowserFile arquivo)
+    {
+        if (arquivo is null || _sinistro is null) return;
+
+        try
+        {
+            var tipo = arquivo.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) 
+                ? "LaudoVistoria" 
+                : "Foto";
+
+            await SinistroService.AdicionarAnexoAsync(_sinistro.Id, arquivo, tipo, _usuarioLogado);
+            Snackbar.Add("Arquivo anexado com sucesso!", Severity.Success);
+            await CarregarSinistro();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Erro ao anexar: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task ExcluirAnexo(int anexoId)
+    {
+        var sucesso = await SinistroService.RemoverAnexoAsync(anexoId, _usuarioLogado, _isAdmin);
+        if (sucesso)
+        {
+            Snackbar.Add("Anexo removido.", Severity.Info);
+            await CarregarSinistro();
+        }
+        else
+        {
+            Snackbar.Add("Não é permitido excluir anexos de processos já aprovados.", Severity.Warning);
+        }
+    }
+
+    private static Color ObterCorStatus(StatusSinistro status) => status switch
+    {
+        StatusSinistro.TriagemPendente => Color.Warning,
+        StatusSinistro.VistoriaMaoDeObra => Color.Info,
+        StatusSinistro.AguardandoAprovacaoMO => Color.Secondary,
+        StatusSinistro.CotacaoPecas => Color.Primary,
+        StatusSinistro.AguardandoAprovacaoPecas => Color.Tertiary,
+        StatusSinistro.AutorizadoEmReparo => Color.Success,
+        StatusSinistro.Recusado => Color.Error,
+        _ => Color.Default
+    };
 }

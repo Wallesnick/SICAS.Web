@@ -1,7 +1,165 @@
 ﻿@page "/"
+@attribute [Authorize]
+@using MudBlazor
+@using SICAS.Web.Models.Entities
+@using SICAS.Web.Models.Enums
+@using SICAS.Web.Service
+@inject ISinistroService SinistroService
+@inject NavigationManager Navigation
+@rendermode InteractiveServer
 
-<PageTitle>Home</PageTitle>
+<div class="d-flex justify-space-between align-center mb-6">
+    <div>
+        <MudText Typo="Typo.h4" Class="font-weight-bold">Painel de Controle</MudText>
+        <MudText Typo="Typo.body1" Color="Color.Secondary">Acompanhamento em tempo real da regulação e compras</MudText>
+    </div>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Href="/sinistros/novo">
+        Abrir Novo Sinistro
+    </MudButton>
+</div>
 
-<h1>Hello, world!</h1>
+<!-- CARDS DE RESUMO DO FUNIL -->
+<MudGrid Class="mb-6">
+    <MudItem xs="12" sm="6" md="3">
+        <MudCard Elevation="2" Class="pa-3">
+            <div class="d-flex justify-space-between align-center">
+                <div>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">TRIAGEM & VISTORIA</MudText>
+                    <MudText Typo="Typo.h4" Class="font-weight-bold">@_totalEmVistoria</MudText>
+                </div>
+                <MudAvatar Color="Color.Info" Variant="Variant.Filled">
+                    <MudIcon Icon="@Icons.Material.Filled.CarCrash" />
+                </MudAvatar>
+            </div>
+        </MudCard>
+    </MudItem>
 
-Welcome to your new app.
+    <MudItem xs="12" sm="6" md="3">
+        <MudCard Elevation="2" Class="pa-3" Style="cursor: pointer;" @onclick='() => Navigation.NavigateTo("/gestor/aprovacoes")'>
+            <div class="d-flex justify-space-between align-center">
+                <div>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">PENDENTE M.O. (GESTOR)</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Warning" Class="font-weight-bold">@_totalPendenteMO</MudText>
+                </div>
+                <MudAvatar Color="Color.Warning" Variant="Variant.Filled">
+                    <MudIcon Icon="@Icons.Material.Filled.Engineering" />
+                </MudAvatar>
+            </div>
+        </MudCard>
+    </MudItem>
+
+    <MudItem xs="12" sm="6" md="3">
+        <MudCard Elevation="2" Class="pa-3">
+            <div class="d-flex justify-space-between align-center">
+                <div>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">EM COTAÇÃO PEÇAS</MudText>
+                    <MudText Typo="Typo.h4" Class="font-weight-bold">@_totalEmCotacao</MudText>
+                </div>
+                <MudAvatar Color="Color.Primary" Variant="Variant.Filled">
+                    <MudIcon Icon="@Icons.Material.Filled.ShoppingBag" />
+                </MudAvatar>
+            </div>
+        </MudCard>
+    </MudItem>
+
+    <MudItem xs="12" sm="6" md="3">
+        <MudCard Elevation="2" Class="pa-3" Style="cursor: pointer;" @onclick='() => Navigation.NavigateTo("/gestor/aprovacoes")'>
+            <div class="d-flex justify-space-between align-center">
+                <div>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">AUTORIZAR PEÇAS (GESTOR)</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Tertiary" Class="font-weight-bold">@_totalPendentePecas</MudText>
+                </div>
+                <MudAvatar Color="Color.Tertiary" Variant="Variant.Filled">
+                    <MudIcon Icon="@Icons.Material.Filled.AttachMoney" />
+                </MudAvatar>
+            </div>
+        </MudCard>
+    </MudItem>
+</MudGrid>
+
+<!-- ATALHOS RÁPIDOS E AVISOS -->
+<MudGrid>
+    <MudItem xs="12" md="8">
+        <MudCard Elevation="2" Class="pa-4">
+            <div class="d-flex justify-space-between align-center mb-4">
+                <MudText Typo="Typo.h6">Últimos Processos Movimentados</MudText>
+                <MudButton Variant="Variant.Text" Color="Color.Primary" Href="/sinistros">Ver Todos</MudButton>
+            </div>
+
+            @if (_ultimosSinistros.Any())
+            {
+                <MudSimpleTable Hover="true" Dense="true" Elevation="0">
+                    <thead>
+                        <tr>
+                            <th>Processo</th>
+                            <th>Placa</th>
+                            <th>Oficina</th>
+                            <th>Status</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in _ultimosSinistros)
+                        {
+                            <tr>
+                                <td><strong>@item.NumeroProcesso</strong></td>
+                                <td>@item.Placa (@item.ModeloVeiculo)</td>
+                                <td>@item.OficinaNome</td>
+                                <td>
+                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@item.Status</MudChip>
+                                </td>
+                                <td>
+                                    <MudIconButton Icon="@Icons.Material.Filled.ArrowForward" Size="Size.Small" 
+                                                   OnClick='() => Navigation.NavigateTo($"/sinistros/detalhe/{item.Id}")' />
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            }
+            else
+            {
+                <MudAlert Severity="Severity.Info" Dense="true">Nenhum sinistro registrado ainda. Clique em "Abrir Novo Sinistro" para iniciar.</MudAlert>
+            }
+        </MudCard>
+    </MudItem>
+
+    <MudItem xs="12" md="4">
+        <MudCard Elevation="2" Class="pa-4">
+            <MudText Typo="Typo.h6" Class="mb-3">Ações Rápidas</MudText>
+            <MudStack Spacing="2">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true" StartIcon="@Icons.Material.Filled.Add" Href="/sinistros/novo">
+                    Cadastrar Novo Sinistro
+                </MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Warning" FullWidth="true" StartIcon="@Icons.Material.Filled.FactCheck" Href="/gestor/aprovacoes">
+                    Fila de Autorizações da Diretoria
+                </MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Default" FullWidth="true" StartIcon="@Icons.Material.Filled.FormatListBulleted" Href="/sinistros">
+                    Consultar Tabela Completa
+                </MudButton>
+            </MudStack>
+        </MudCard>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private List<Sinistro> _sinistros = new();
+    private List<Sinistro> _ultimosSinistros = new();
+
+    private int _totalEmVistoria;
+    private int _totalPendenteMO;
+    private int _totalEmCotacao;
+    private int _totalPendentePecas;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _sinistros = await SinistroService.ObterTodosAsync();
+        
+        _totalEmVistoria = _sinistros.Count(s => s.Status == StatusSinistro.TriagemPendente || s.Status == StatusSinistro.VistoriaMaoDeObra);
+        _totalPendenteMO = _sinistros.Count(s => s.Status == StatusSinistro.AguardandoAprovacaoMO);
+        _totalEmCotacao = _sinistros.Count(s => s.Status == StatusSinistro.CotacaoPecas);
+        _totalPendentePecas = _sinistros.Count(s => s.Status == StatusSinistro.AguardandoAprovacaoPecas);
+
+        _ultimosSinistros = _sinistros.Take(5).ToList();
+    }
+}

@@ -1,5 +1,97 @@
-﻿<h3>AprovacaoGestor</h3>
+﻿@page "/gestor/aprovacoes"
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize(Roles = "Diretoria")]
+@using SICAS.Web.Service
+@inject ISinistroService SinistroService
+@inject ISnackbar Snackbar
+@rendermode InteractiveServer
+
+<MudText Typo="Typo.h5" Class="mb-4">Painel de Alçadas da Diretoria</MudText>
+
+@if (_pendentesMO.Any())
+{
+    <MudText Typo="Typo.h6" Color="Color.Warning" Class="mt-4">1ª Alçada: Aprovação de Mão de Obra</MudText>
+    <MudTable Items="_pendentesMO" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="2">
+        <HeaderContent>
+            <MudTh>Processo</MudTh>
+            <MudTh>Placa / Modelo</MudTh>
+            <MudTh>Oficina</MudTh>
+            <MudTh>Tipo</MudTh>
+            <MudTh>Valor M.O.</MudTh>
+            <MudTh>Ações</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Processo">@context.NumeroProcesso</MudTd>
+            <MudTd DataLabel="Placa">@context.Placa - @context.ModeloVeiculo</MudTd>
+            <MudTd DataLabel="Oficina">@context.OficinaNome</MudTd>
+            <MudTd DataLabel="Tipo">@context.TipoFornecimento</MudTd>
+            <MudTd DataLabel="Valor">@context.ValorMaoDeObra.ToString("C")</MudTd>
+            <MudTd>
+                <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small" OnClick="() => AprovarMO(context.Id)">
+                    Aprovar M.O.
+                </MudButton>
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@if (_pendentesPecas.Any())
+{
+    <MudText Typo="Typo.h6" Color="Color.Info" Class="mt-6">2ª Alçada: Aprovação de Compra de Peças</MudText>
+    <MudTable Items="_pendentesPecas" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="2">
+        <HeaderContent>
+            <MudTh>Processo</MudTh>
+            <MudTh>Placa / Modelo</MudTh>
+            <MudTh>Total de Itens</MudTh>
+            <MudTh>Valor Total Cotado</MudTh>
+            <MudTh>Ações</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Processo">@context.NumeroProcesso</MudTd>
+            <MudTd DataLabel="Placa">@context.Placa - @context.ModeloVeiculo</MudTd>
+            <MudTd DataLabel="Itens">@context.Pecas.Count peças</MudTd>
+            <MudTd DataLabel="Valor Total">@context.Pecas.Sum(p => p.MenorValor).ToString("C")</MudTd>
+            <MudTd>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="() => AprovarPecas(context.Id)">
+                    Autorizar Compra
+                </MudButton>
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@if (!_pendentesMO.Any() && !_pendentesPecas.Any())
+{
+    <MudAlert Severity="Severity.Success" Class="mt-4">Nenhum processo pendente de autorização no momento.</MudAlert>
+}
 
 @code {
+    private List<Sinistro> _pendentesMO = new();
+    private List<Sinistro> _pendentesPecas = new();
 
+    protected override async Task OnInitializedAsync()
+    {
+        await CarregarDados();
+    }
+
+    private async Task CarregarDados()
+    {
+        var todos = await SinistroService.ObterTodosAsync();
+        _pendentesMO = todos.Where(s => s.Status == StatusSinistro.AguardandoAprovacaoMO).ToList();
+        _pendentesPecas = todos.Where(s => s.Status == StatusSinistro.AguardandoAprovacaoPecas).ToList();
+    }
+
+    private async Task AprovarMO(int id)
+    {
+        await SinistroService.AprovarMaoDeObraAsync(id, "Diretoria");
+        Snackbar.Add("Mão de obra autorizada com sucesso!", Severity.Success);
+        await CarregarDados();
+    }
+
+    private async Task AprovarPecas(int id)
+    {
+        await SinistroService.AprovarCompraPecasAsync(id, "Diretoria");
+        Snackbar.Add("Compra de peças autorizada com sucesso!", Severity.Success);
+        await CarregarDados();
+    }
 }
